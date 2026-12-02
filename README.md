@@ -19,7 +19,7 @@ The app stores records in the browser on this computer and the cached app shell 
 - Use **Reimburse a staff member** when the business pays them back.
 - At closing, enter the physical drawer count. The app compares it with the opening cash plus recorded shop cash movement; tomorrow’s opening can use that closing count.
 - For manual recovery or moving records to another browser, use **Activity → Backup and restore**. Normal cross-device syncing uses the shop account.
-- Use **Monthly** to compare income, expenses, lender payments, staff advances, and cash movement by week.
+- Use **Monthly** to compare income, expenses, lender payments, staff advances, and cash movement by date. The daily chart labels each date with its weekday.
 
 Amounts are displayed in Philippine pesos (₱).
 

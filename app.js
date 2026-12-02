@@ -808,7 +808,7 @@ function setMonthlyChartDetail(detail, point, series, monthEntries, lenderCount,
   const header = document.createElement("div");
   header.className = "chart-receipt-header";
   const heading = document.createElement("strong");
-  heading.textContent = point.day.label + " - " + series.label;
+  heading.textContent = point.day.weekday + ", " + point.day.label + " - " + series.label;
   const total = document.createElement("span");
   total.textContent = "Total: " + money(point.value);
   header.append(heading, total);
@@ -875,10 +875,11 @@ function renderMonthlyChart(days, monthEntries, lenderCount, lenderOrder) {
   svg += '<polyline fill="none" stroke="' + series.color + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="' + points.map(function (point) { return point.x + "," + point.y; }).join(" ") + '"/>';
   points.forEach(function (point) {
     const selected = point.day.dayNumber === monthlyChartSelectedDay;
-    const ariaLabel = point.day.label + ", " + series.label + ": " + money(point.value) + ". Select to show details.";
+    const ariaLabel = point.day.weekday + ", " + point.day.label + ", " + series.label + ": " + money(point.value) + ". Select to show details.";
     svg += '<circle cx="' + point.x + '" cy="' + point.y + '" r="3.5" fill="' + series.color + '" stroke="#fff" stroke-width="1.5" pointer-events="none"/>';
-    svg += '<circle class="chart-point-hit-area' + (selected ? ' selected' : '') + '" data-day="' + point.day.dayNumber + '" cx="' + point.x + '" cy="' + point.y + '" r="12" fill="transparent" stroke="transparent" role="button" tabindex="0" aria-label="' + escapeHtml(ariaLabel) + '"><title>' + escapeHtml(point.day.label + " - " + series.label + ": " + money(point.value)) + "</title></circle>";
-    svg += '<text x="' + point.x + '" y="' + (height - 15) + '" text-anchor="middle" class="chart-axis-label">' + escapeHtml(point.day.shortLabel) + "</text>";
+    svg += '<circle class="chart-point-hit-area' + (selected ? ' selected' : '') + '" data-day="' + point.day.dayNumber + '" cx="' + point.x + '" cy="' + point.y + '" r="12" fill="transparent" stroke="transparent" role="button" tabindex="0" aria-label="' + escapeHtml(ariaLabel) + '"><title>' + escapeHtml(point.day.weekday + ", " + point.day.label + " - " + series.label + ": " + money(point.value)) + "</title></circle>";
+    svg += '<text x="' + point.x + '" y="' + (height - 31) + '" text-anchor="middle" class="chart-axis-label">' + escapeHtml(point.day.shortLabel) + "</text>";
+    svg += '<text x="' + point.x + '" y="' + (height - 14) + '" text-anchor="middle" class="chart-weekday-label">' + point.day.weekday + "</text>";
   });
   svg += "</svg>";
   document.getElementById("monthly-chart-wrap").innerHTML = svg;
@@ -928,8 +929,10 @@ async function renderMonthly() {
   });
   const days = [];
   for (let dayNumber = 1; dayNumber <= daysInMonth; dayNumber += 1) {
-    const label = new Date(year, month - 1, dayNumber).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    days.push({ dayNumber: dayNumber, dateKey: monthKey + "-" + String(dayNumber).padStart(2, "0"), label: label, shortLabel: String(dayNumber), income: 0, expenses: 0, loans: 0, loansFull: 0, loansPartial: 0, advances: 0, netCash: 0 });
+    const date = new Date(year, month - 1, dayNumber);
+    const label = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.getDay()];
+    days.push({ dayNumber: dayNumber, dateKey: monthKey + "-" + String(dayNumber).padStart(2, "0"), label: label, weekday: weekday, shortLabel: String(dayNumber), income: 0, expenses: 0, loans: 0, loansFull: 0, loansPartial: 0, advances: 0, netCash: 0 });
   }
   const totals = { income: 0, expenses: 0, loans: 0, advances: 0, netCash: 0 };
   allEntries.forEach(function (entry) {
