@@ -166,7 +166,7 @@
             </div>
           </div>
           <div id="monthly-chart-wrap" class="chart-wrap"></div>
-          <div id="monthly-chart-detail" class="chart-point-detail" aria-live="polite">Tap a chart point to see its itemized daily receipt.</div>
+          <div id="monthly-chart-detail" class="chart-point-detail" aria-live="polite">Tap a chart point to see its itemized daily receipt and add a record for the selected chart.</div>
           <div id="monthly-table-wrap" class="monthly-table-wrap"></div>
           <p id="monthly-empty" class="helper-note" hidden>No activity recorded for this month yet.</p>
         </section>
@@ -245,6 +245,7 @@
     <form id="record-form" method="dialog">
       <div class="dialog-heading"><div><p class="eyebrow" id="record-eyebrow">QUICK ENTRY</p><h2 id="record-title">Record income</h2></div><button class="icon-button close-dialog" type="button" aria-label="Close">×</button></div>
       <input type="hidden" id="record-type">
+      <label class="field">Date<input id="record-date" type="date" required></label>
       <label class="field">Amount<input id="record-amount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00"></label>
       <label class="field" id="record-category-wrap">Category
         <select id="record-category"></select>
@@ -264,6 +265,7 @@
       <div class="dialog-heading"><div><p class="eyebrow">LENDER PAYMENT</p><h2 id="payment-title">Record payment</h2></div><button class="icon-button close-payment-dialog" type="button" aria-label="Close">×</button></div>
       <input type="hidden" id="payment-lender-id">
       <input type="hidden" id="payment-mode" value="edit">
+      <input type="hidden" id="payment-date">
       <label class="field"><span id="payment-shop-label">Amount paid from shop cash</span><input id="payment-shop-amount" type="number" inputmode="decimal" min="0" step="0.01" value="0"></label>
       <label class="field"><span id="payment-personal-label">Amount paid with staff personal money</span><input id="payment-personal-amount" type="number" inputmode="decimal" min="0" step="0.01" value="0"></label>
       <label class="field" id="payment-employee-wrap" hidden>Staff member<input id="payment-employee" list="employee-options" maxlength="60" placeholder="Name of person who paid"></label>

@@ -787,7 +787,7 @@ function appendMonthlyReceiptSection(detail, entries, emptyText, rowLabel) {
   detail.appendChild(section);
 }
 
-function setMonthlyChartDetail(detail, point, series, monthEntries, lenderCount, lenderOrder) {
+function setMonthlyChartDetail(detail, point, series, monthEntries, lenderCount, lenderOrder, activeLenders) {
   const dateEntries = monthEntries.filter(function (entry) {
     return entry.date === point.day.dateKey && !entry.voided;
   });
@@ -838,9 +838,56 @@ function setMonthlyChartDetail(detail, point, series, monthEntries, lenderCount,
     });
   }
   detail.appendChild(content);
+
+  if (point.day.dateKey > todayKey()) {
+    const futureMessage = document.createElement("p");
+    futureMessage.className = "chart-receipt-empty";
+    futureMessage.textContent = "Records can't be added to future dates.";
+    detail.appendChild(futureMessage);
+    return;
+  }
+
+  const action = document.createElement("button");
+  action.className = "button button-soft";
+  action.type = "button";
+  if (monthlyChartSeries === "income") {
+    action.textContent = "＋ Record income";
+    action.addEventListener("click", function () { openRecordDialog("income", point.day.dateKey); });
+    detail.appendChild(action);
+  } else if (monthlyChartSeries === "expenses") {
+    action.textContent = "− Record expense";
+    action.addEventListener("click", function () { openRecordDialog("expense", point.day.dateKey); });
+    detail.appendChild(action);
+  } else if (activeLenders.length) {
+    const actions = document.createElement("div");
+    actions.className = "monthly-record-actions";
+    const lenderSelect = document.createElement("select");
+    lenderSelect.className = "monthly-lender-select";
+    lenderSelect.setAttribute("aria-label", "Choose a lender");
+    activeLenders.forEach(function (lender) {
+      const option = document.createElement("option");
+      option.value = lender.id;
+      option.textContent = lender.name;
+      lenderSelect.appendChild(option);
+    });
+    action.textContent = "Record lender payment";
+    action.addEventListener("click", function () {
+      const lender = activeLenders.find(function (item) { return item.id === lenderSelect.value; });
+      if (!lender) return;
+      const existing = lenderDayEntries.find(function (entry) { return entry.lenderId === lender.id && !entry.unpaid; });
+      openPaymentDialog(lender, existing || null, "edit", point.day.dateKey);
+    });
+    actions.append(lenderSelect, action);
+    detail.appendChild(actions);
+  } else {
+    const noLenders = document.createElement("p");
+    noLenders.className = "chart-receipt-empty";
+    noLenders.textContent = "Add lenders under Setup before recording lender payments.";
+    detail.appendChild(noLenders);
+  }
 }
 
-function renderMonthlyChart(days, monthEntries, lenderCount, lenderOrder) {
+function renderMonthlyChart(days, monthEntries, lenderCount, lenderOrder, activeLenders) {
   const series = {
     income: { label: "Income", color: "#438655" },
     expenses: { label: "Expenses", color: "#dc9850" },
@@ -885,13 +932,13 @@ function renderMonthlyChart(days, monthEntries, lenderCount, lenderOrder) {
   document.getElementById("monthly-chart-wrap").innerHTML = svg;
   const detail = document.getElementById("monthly-chart-detail");
   const selectedPoint = points.find(function (point) { return point.day.dayNumber === monthlyChartSelectedDay; });
-  if (selectedPoint) setMonthlyChartDetail(detail, selectedPoint, series, monthEntries, lenderCount, lenderOrder);
-  else detail.textContent = "Tap a chart point to see its itemized daily receipt.";
+  if (selectedPoint) setMonthlyChartDetail(detail, selectedPoint, series, monthEntries, lenderCount, lenderOrder, activeLenders);
+  else detail.textContent = "Tap a chart point to see its itemized daily receipt and add a record for the selected chart.";
   document.querySelectorAll(".chart-point-hit-area").forEach(function (pointButton) {
     function selectPoint() {
       monthlyChartSelectedDay = Number(pointButton.dataset.day);
       const point = points.find(function (item) { return item.day.dayNumber === monthlyChartSelectedDay; });
-      setMonthlyChartDetail(detail, point, series, monthEntries, lenderCount, lenderOrder);
+      setMonthlyChartDetail(detail, point, series, monthEntries, lenderCount, lenderOrder, activeLenders);
       document.querySelectorAll(".chart-point-hit-area").forEach(function (otherPoint) {
         otherPoint.classList.toggle("selected", otherPoint === pointButton);
       });
@@ -979,7 +1026,7 @@ async function renderMonthly() {
   document.getElementById("month-loans").textContent = money(totals.loans);
   document.getElementById("month-advances").textContent = money(totals.advances);
   document.getElementById("month-net").textContent = money(totals.netCash);
-  renderMonthlyChart(days, allEntries, activeLenders.length, lenderOrder);
+  renderMonthlyChart(days, allEntries, activeLenders.length, lenderOrder, activeLenders);
   document.getElementById("monthly-empty").hidden = activities.length > 0;
   document.getElementById("monthly-table-wrap").innerHTML =
     '<table class="monthly-table"><thead><tr><th>Day</th><th>Income</th><th>Expenses</th><th>Lender payments</th><th>Staff advances</th><th>Net shop cash</th></tr></thead><tbody>' +
@@ -1013,11 +1060,14 @@ function openPage(pageId) {
   if (pageId === "monthly-page") renderMonthly();
 }
 
-function openRecordDialog(type) {
+function openRecordDialog(type, date) {
   const dialog = document.getElementById("record-dialog");
   const form = document.getElementById("record-form");
   form.reset();
   document.getElementById("record-type").value = type;
+  const recordDate = document.getElementById("record-date");
+  recordDate.max = todayKey();
+  recordDate.value = date || todayKey();
   const isReimbursement = type === "reimbursement";
   const categorySelect = document.getElementById("record-category");
   const categories = CATEGORIES[type] || [];
@@ -1049,9 +1099,14 @@ function openRecordDialog(type) {
 async function saveRecord(event) {
   event.preventDefault();
   const type = document.getElementById("record-type").value;
+  const recordDate = document.getElementById("record-date").value;
   const amountCents = centsFromInput(document.getElementById("record-amount").value);
   const source = type === "reimbursement" ? "shop_cash" : document.getElementById("record-source").value;
   const employeeName = document.getElementById("record-employee").value.trim();
+  if (!recordDate || recordDate > todayKey()) {
+    showToast("Choose a date that is not in the future.", true);
+    return;
+  }
   if (amountCents <= 0) {
     showToast("Enter an amount greater than zero.", true);
     return;
@@ -1073,7 +1128,7 @@ async function saveRecord(event) {
   const entry = {
     id: makeId(type),
     type: type,
-    date: todayKey(),
+    date: recordDate,
     amountCents: amountCents,
     category: type === "reimbursement" ? "Staff reimbursement" : document.getElementById("record-category").value,
     note: document.getElementById("record-note").value.trim(),
@@ -1106,15 +1161,18 @@ async function recordRemainingFromShop(lender, existing) {
   await saveLenderPayment(lender, existing, Number(existing ? existing.shopCents || 0 : 0) + remaining, Number(existing ? existing.personalCents || 0 : 0), existing ? existing.employeeName || "" : "");
 }
 
-function openPaymentDialog(lender, existing, mode) {
+function openPaymentDialog(lender, existing, mode, date) {
   const dialog = document.getElementById("payment-dialog");
+  const paymentDate = date || todayKey();
+  const paymentDayLabel = paymentDate === todayKey() ? "today" : dayLabel(paymentDate);
   document.getElementById("payment-form").reset();
   document.getElementById("payment-lender-id").value = lender.id;
   document.getElementById("payment-mode").value = mode;
+  document.getElementById("payment-date").value = paymentDate;
   document.getElementById("payment-title").textContent = lender.name + " · " + money(lender.dailyCents);
   document.getElementById("payment-helper").textContent = mode === "partial"
-    ? "Enter only this partial payment. It will be added to any amount already paid today. Personal money is added to the amount owed to that staff member."
-    : "You can split today’s payment between shop cash and staff personal money. A personal amount is added to the amount owed to that staff member.";
+    ? "Enter only this partial payment. It will be added to any amount already paid " + paymentDayLabel + ". Personal money is added to the amount owed to that staff member."
+    : "You can split the payment for " + paymentDayLabel + " between shop cash and staff personal money. A personal amount is added to the amount owed to that staff member.";
   const currentShop = existing ? Number(existing.shopCents || 0) : 0;
   const currentPersonal = existing ? Number(existing.personalCents || 0) : 0;
   const paid = currentShop + currentPersonal;
@@ -1129,8 +1187,8 @@ function openPaymentDialog(lender, existing, mode) {
   else if (mode === "personal") personal += remainder;
   else if (mode === "edit" && !existing) shop = due;
   else if (mode !== "edit" && !existing) shop = due;
-  document.getElementById("payment-shop-label").textContent = mode === "partial" ? "Add partial amount from shop cash" : "Total paid today from shop cash";
-  document.getElementById("payment-personal-label").textContent = mode === "partial" ? "Add partial amount from personal money" : "Total paid today with staff personal money";
+  document.getElementById("payment-shop-label").textContent = mode === "partial" ? "Add partial amount from shop cash" : "Total paid " + paymentDayLabel + " from shop cash";
+  document.getElementById("payment-personal-label").textContent = mode === "partial" ? "Add partial amount from personal money" : "Total paid " + paymentDayLabel + " with staff personal money";
   document.getElementById("payment-shop-amount").value = (shop / 100).toFixed(2);
   document.getElementById("payment-personal-amount").value = (personal / 100).toFixed(2);
   document.getElementById("payment-employee").value = existing ? existing.employeeName || "" : "";
@@ -1144,7 +1202,7 @@ function openPaymentDialog(lender, existing, mode) {
   dialog.showModal();
 }
 
-async function saveLenderPayment(lender, existing, shopCents, personalCents, employeeName) {
+async function saveLenderPayment(lender, existing, shopCents, personalCents, employeeName, date) {
   const total = shopCents + personalCents;
   if (shopCents < 0 || personalCents < 0 || total <= 0) {
     showToast("Enter a payment amount greater than zero.", true);
@@ -1155,10 +1213,15 @@ async function saveLenderPayment(lender, existing, shopCents, personalCents, emp
     return;
   }
   const now = Date.now();
+  const paymentDate = date || (existing ? existing.date : todayKey());
+  if (paymentDate > todayKey()) {
+    showToast("Lender payments can't be recorded for future dates.", true);
+    return;
+  }
   const entry = {
-    id: getPaymentId(todayKey(), lender.id),
+    id: getPaymentId(paymentDate, lender.id),
     type: "lender_payment",
-    date: todayKey(),
+    date: paymentDate,
     lenderId: lender.id,
     lenderName: lender.name,
     dueCents: Number(lender.dailyCents || 0),
@@ -1192,7 +1255,8 @@ async function submitPayment(event) {
     showToast("This lender is no longer on the daily list.", true);
     return;
   }
-  const stored = await readOne("entries", getPaymentId(todayKey(), lender.id));
+  const paymentDate = document.getElementById("payment-date").value || todayKey();
+  const stored = await readOne("entries", getPaymentId(paymentDate, lender.id));
   const old = stored && !stored.voided ? stored : null;
   const mode = document.getElementById("payment-mode").value;
   let shopCents = centsFromInput(document.getElementById("payment-shop-amount").value);
@@ -1206,7 +1270,8 @@ async function submitPayment(event) {
     old,
     shopCents,
     personalCents,
-    document.getElementById("payment-employee").value
+    document.getElementById("payment-employee").value,
+    paymentDate
   );
 }
 
